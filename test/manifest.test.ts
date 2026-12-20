@@ -54,10 +54,11 @@ describe("manifest", () => {
     );
   });
 
-  it("asks for as little as it can: the native host and a keepalive alarm, nothing else", () => {
+  it("asks for as little as it can: the native host, a keepalive alarm and storage for the site switches, nothing else", () => {
     assert.deepEqual([...manifest.permissions].sort(), [
       "alarms",
       "nativeMessaging",
+      "storage",
     ]);
     assert.equal(
       manifest.host_permissions,
@@ -117,12 +118,13 @@ describe("the toolbar popup", () => {
   const html = () =>
     fs.readFileSync(path.join(dist, manifest.action.default_popup), "utf8");
 
-  it("is declared, so clicking the icon shows something, and needs no permission of its own", () => {
+  it("is declared, so clicking the icon shows something, and needs no permission beyond the extension's own", () => {
     assert.equal(manifest.action.default_popup, "popup.html");
     assert.equal(manifest.action.default_title, "Grout");
     assert.deepEqual([...manifest.permissions].sort(), [
       "alarms",
       "nativeMessaging",
+      "storage",
     ]);
   });
 

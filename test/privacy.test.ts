@@ -37,7 +37,7 @@ describe("the privacy policy", () => {
     assert.match(privacy, /every 30 seconds/);
   });
 
-  it("says the extension keeps nothing and makes no network requests only while the built code does neither", () => {
+  it("says the extension keeps only the site switches, on this computer, and makes no network requests, only while the built code does just that", () => {
     for (const file of ["background", "content", "page", "popup"]) {
       const code = fs.readFileSync(
         path.join(root, "dist", `${file}.js`),
@@ -45,7 +45,7 @@ describe("the privacy policy", () => {
       );
       assert.doesNotMatch(
         code,
-        /chrome\.storage|localStorage|sessionStorage|indexedDB|document\.cookie|chrome\.cookies|chrome\.history|\bfetch\s*\(|XMLHttpRequest|WebSocket/,
+        /chrome\.storage\.(sync|session|managed)|localStorage|sessionStorage|indexedDB|document\.cookie|chrome\.cookies|chrome\.history|\bfetch\s*\(|XMLHttpRequest|WebSocket/,
         `${file}.js`,
       );
     }

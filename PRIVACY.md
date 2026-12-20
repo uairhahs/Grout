@@ -1,6 +1,6 @@
 # Grout privacy policy
 
-_Last updated 9 October 2026._
+_Last updated 20 December 2026._
 
 Grout is a browser extension that tells the MosaicShell desktop app, running on the same computer, what your browser
 is playing. It has no server, no account and no analytics. Nothing Grout reads leaves your computer.
@@ -29,14 +29,19 @@ Grout makes no network requests of its own. It loads no code from anywhere and d
 
 ## What Grout keeps
 
-Grout stores nothing on disk: no cookies, no local storage, no history. What each tab last reported is held in the
+Grout keeps one setting: which of the four supported sites you have switched off in its toolbar popup. It is saved in the
+browser's extension storage on this computer, is never synced to your account or sent anywhere, and holds only site
+names. Grout stores no cookies, no page content and no history. What each tab last reported is held in the
 extension's memory only while the browser runs, and is dropped when the tab closes or stops playing.
+
+A site you switch off is not read at all: Grout reports nothing from it and presses no buttons on it.
 
 How MosaicShell handles what it receives is described by MosaicShell, not by this page.
 
 ## Permissions
 
 - `nativeMessaging` lets Grout talk to MosaicShell, and only to the host MosaicShell registers for this purpose.
+- `storage` remembers which supported sites you have switched off, so the choice survives a browser restart.
 - `alarms` wakes Grout's background worker every 30 seconds so it can reconnect to MosaicShell after either one was
   restarted.
 - Grout declares no separate `host_permissions` entry. Its two content scripts are declared for exactly the four HTTPS
