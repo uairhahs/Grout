@@ -2,17 +2,24 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buttonFor, rate, readRating } from "../src/page/youtube-music.ts";
 
-const RATINGS = ["none", "liked", "disliked"];
+const RATINGS = ["none", "liked", "disliked"] as const;
 
 /**
  * YouTube Music's two like buttons as a page. Pressing one toggles it and, when it turns on, switches the other one
  * off, which is what the site does. `attrs` are the aria-pressed values the buttons show.
  */
-function makePage({ like = "false", dislike = "false", status = null, present = true, missing = null } = {}) {
+function makePage({
+  like = "false",
+  dislike = "false",
+  status = null,
+  present = true,
+  missing = null,
+}: any = {}): any {
   const attrs = { like, dislike };
   const clicks = [];
   const button = (name, other) => ({
-    getAttribute: (attribute) => (attribute === "aria-pressed" ? attrs[name] ?? null : null),
+    getAttribute: (attribute) =>
+      attribute === "aria-pressed" ? (attrs[name] ?? null) : null,
     click: () => {
       clicks.push(name);
       const turningOn = attrs[name] !== "true";
@@ -20,31 +27,58 @@ function makePage({ like = "false", dislike = "false", status = null, present = 
       if (turningOn) attrs[other] = "false";
     },
   });
-  const buttons = { "#button-shape-like button": button("like", "dislike"), "#button-shape-dislike button": button("dislike", "like") };
+  const buttons = {
+    "#button-shape-like button": button("like", "dislike"),
+    "#button-shape-dislike button": button("dislike", "like"),
+  };
   const renderer = {
     getAttribute: (attribute) => (attribute === "like-status" ? status : null),
-    querySelector: (selector) => (missing && selector.includes(missing) ? null : buttons[selector] ?? null),
+    querySelector: (selector) =>
+      missing && selector.includes(missing)
+        ? null
+        : (buttons[selector] ?? null),
   };
-  const doc = { querySelector: (selector) => (present && selector.includes("like-button-renderer") ? renderer : null) };
+  const doc = {
+    querySelector: (selector) =>
+      present && selector.includes("like-button-renderer") ? renderer : null,
+  };
   return { doc, clicks, attrs };
 }
 
-const pageAt = (rating) => makePage({ like: String(rating === "liked"), dislike: String(rating === "disliked") });
+const pageAt = (rating: string) =>
+  makePage({
+    like: String(rating === "liked"),
+    dislike: String(rating === "disliked"),
+  });
 
 describe("reading the rating", () => {
   it("reads liked, disliked and none from the pressed state of the buttons", () => {
-    for (const rating of RATINGS) assert.equal(readRating(pageAt(rating).doc), rating);
+    for (const rating of RATINGS)
+      assert.equal(readRating(pageAt(rating).doc), rating);
   });
 
   it("falls back to the renderer's like-status when the buttons do not say", () => {
-    for (const [status, expected] of [["LIKE", "liked"], ["DISLIKE", "disliked"], ["INDIFFERENT", "none"]]) {
-      assert.equal(readRating(makePage({ like: null, dislike: null, status }).doc), expected, status);
+    for (const [status, expected] of [
+      ["LIKE", "liked"],
+      ["DISLIKE", "disliked"],
+      ["INDIFFERENT", "none"],
+    ]) {
+      assert.equal(
+        readRating(makePage({ like: null, dislike: null, status }).doc),
+        expected,
+        status,
+      );
     }
   });
 
   it("is null, never a guess, when nothing says or the buttons are not there", () => {
     assert.equal(readRating(makePage({ like: null, dislike: null }).doc), null);
-    assert.equal(readRating(makePage({ like: null, dislike: null, status: "SOMETHING_NEW" }).doc), null);
+    assert.equal(
+      readRating(
+        makePage({ like: null, dislike: null, status: "SOMETHING_NEW" }).doc,
+      ),
+      null,
+    );
     assert.equal(readRating(makePage({ present: false }).doc), null);
     assert.equal(readRating(makePage({ missing: "dislike" }).doc), null);
   });
@@ -58,10 +92,21 @@ describe("which button gets from one rating to another", () => {
 
         const result = rate(page.doc, wanted);
 
-        assert.equal(readRating(page.doc), wanted, "the buttons end in the wanted state");
-        assert.ok(page.clicks.length <= 1, `at most one click, got ${page.clicks.join(", ")}`);
+        assert.equal(
+          readRating(page.doc),
+          wanted,
+          "the buttons end in the wanted state",
+        );
+        assert.ok(
+          page.clicks.length <= 1,
+          `at most one click, got ${page.clicks.join(", ")}`,
+        );
         assert.equal(result, current === wanted ? "already" : "pressed");
-        assert.equal(buttonFor(current, wanted), page.clicks[0] ?? null, "the pure rule names the button that was pressed");
+        assert.equal(
+          buttonFor(current, wanted),
+          page.clicks[0] ?? null,
+          "the pure rule names the button that was pressed",
+        );
       });
     }
   }

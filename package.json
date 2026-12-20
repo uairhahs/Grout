@@ -6,15 +6,17 @@
   "description": "Browser extension that tells MosaicShell what the browser is playing.",
   "license": "GPL-3.0-or-later",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "package:store": "node scripts/build.mjs && node scripts/store-package.mjs dist store",
-    "typecheck": "tsc --noEmit",
-    "test": "node scripts/build.mjs && node --test \"test/*.test.mjs\""
+    "build": "node --import tsx scripts/build.ts",
+    "package:store": "node --import tsx scripts/build.ts && node --import tsx scripts/store-package.ts dist store",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "node --import tsx scripts/build.ts && node --import tsx --test \"test/*.test.ts\""
   },
   "devDependencies": {
     "@types/chrome": "^0.0.290",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.25.0",
-    "typescript": "^5.6.0"
+    "tsx": "^4.23.16",
+    "typescript": "5.4.2"
   },
   "allowScripts": {
     "esbuild": false
