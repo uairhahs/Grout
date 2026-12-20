@@ -2,6 +2,7 @@
 // what is playing about once a second, checks what comes back, tells the service worker only when that changed, and
 // passes the Host's like and dislike requests on to the page. It reads nothing itself from the page.
 import type { Rating, WireSnapshot } from "../wire.ts";
+import { isEnabled, loadDisabled, onDisabledChange } from "../settings.ts";
 import { ratingFor, toSnapshot } from "./snapshot.ts";
 
 const CHANNEL = 1;
@@ -34,7 +35,12 @@ function ask(func: "read" | "rate", arg?: Rating): Promise<unknown> {
   });
 }
 
+// Sites the user has switched off in the popup. While this site is one of them, nothing is read and nothing is reported.
+let disabled: string[] = [];
+const switchedOff = () => !isEnabled(disabled, location.hostname);
+
 async function readSnapshot(): Promise<WireSnapshot | null> {
+  if (switchedOff()) return null;
   return toSnapshot(await ask("read"));
 }
 
@@ -79,13 +85,20 @@ if (!globalThis.__groutContent) {
     }
     if (message?.kind === "command") {
       const rating = ratingFor(message.action);
-      if (rating !== null) {
+      if (rating !== null && !switchedOff()) {
         void ask("rate", rating).then(() => setTimeout(tick, COMMAND_RECHECK_MS));
       }
     }
     return false;
   });
 
-  void tick();
-  timer = setInterval(tick, POLL_MS);
+  onDisabledChange((next) => {
+    disabled = next;
+    void tick(); // a switch takes effect now, not at the next poll
+  });
+  void loadDisabled().then((loaded) => {
+    disabled = loaded;
+    void tick();
+    timer = setInterval(tick, POLL_MS);
+  });
 }

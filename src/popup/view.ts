@@ -14,15 +14,33 @@ export type View = {
 };
 
 type Link = "starting" | "waiting" | "connected" | "unavailable" | "refused";
-const LINKS = new Set<string>(["starting", "waiting", "connected", "unavailable", "refused"]);
+const LINKS = new Set<string>([
+  "starting",
+  "waiting",
+  "connected",
+  "unavailable",
+  "refused",
+]);
 
-const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const SUPPORTED = "Grout reads YouTube Music, YouTube, Spotify and SoundCloud.";
 
-const COPY: Record<Exclude<Link, "connected">, { tone: Tone; heading: string; body: string }> = {
-  starting: { tone: "wait", heading: "Starting", body: "Grout is connecting to MosaicShell." },
-  waiting: { tone: "wait", heading: "Waiting for MosaicShell", body: "Start MosaicShell. Grout connects by itself and keeps trying." },
+const COPY: Record<
+  Exclude<Link, "connected">,
+  { tone: Tone; heading: string; body: string }
+> = {
+  starting: {
+    tone: "wait",
+    heading: "Starting",
+    body: "Grout is connecting to MosaicShell.",
+  },
+  waiting: {
+    tone: "wait",
+    heading: "Waiting for MosaicShell",
+    body: "Start MosaicShell. Grout connects by itself and keeps trying.",
+  },
   unavailable: {
     tone: "attention",
     heading: "MosaicShell has not set Grout up",
@@ -36,16 +54,37 @@ const COPY: Record<Exclude<Link, "connected">, { tone: Tone; heading: string; bo
 };
 
 /** The popup's view of a status, which is untrusted input: a worker that has just woken has said nothing, so anything odd reads as starting. */
-export function describeStatus(status: unknown, tabId: number | undefined): View {
-  const known = record(status) && typeof status.state === "string" && LINKS.has(status.state);
-  const state: Link = known ? ((status as Record<string, unknown>).state as Link) : "starting";
-  const extensionId = record(status) && typeof status.extensionId === "string" ? status.extensionId : undefined;
+export function describeStatus(
+  status: unknown,
+  tabId: number | undefined,
+): View {
+  const known =
+    record(status) &&
+    typeof status.state === "string" &&
+    LINKS.has(status.state);
+  const state: Link = known
+    ? ((status as Record<string, unknown>).state as Link)
+    : "starting";
+  const extensionId =
+    record(status) && typeof status.extensionId === "string"
+      ? status.extensionId
+      : undefined;
 
   if (state !== "connected") return { ...COPY[state], extensionId };
 
-  const sessions = record(status) && Array.isArray(status.sessions) ? status.sessions : [];
-  const mine = sessions.find((s): s is Record<string, unknown> => record(s) && tabId !== undefined && s.tabId === tabId);
-  if (!mine) return { tone: "good", heading: "Connected to MosaicShell", body: `Nothing is playing on this tab. ${SUPPORTED}`, extensionId };
+  const sessions =
+    record(status) && Array.isArray(status.sessions) ? status.sessions : [];
+  const mine = sessions.find(
+    (s): s is Record<string, unknown> =>
+      record(s) && tabId !== undefined && s.tabId === tabId,
+  );
+  if (!mine)
+    return {
+      tone: "good",
+      heading: "Connected to MosaicShell",
+      body: `Nothing is playing on this tab. ${SUPPORTED}`,
+      extensionId,
+    };
 
   return {
     tone: "good",

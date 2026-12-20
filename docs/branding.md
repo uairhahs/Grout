@@ -12,13 +12,13 @@ fills the gaps between tiles, which is what this extension does for the media se
 
 Files in `assets/branding/`, all copied byte for byte from MosaicShell:
 
-| File                                      | Use                                                    |
-| ----------------------------------------- | ------------------------------------------------------ |
-| `mosaicshell-master-1500.png`             | The master artwork, for store promo images and banners |
-| `compact-32/64/128/256/512.png`           | The full-colour mark at each size                      |
-| `micro-16.png`, `micro-24.png`            | Hand-tuned small sizes for toolbars and lists          |
-| `monochrome-dark-*.png`, `monochrome-white-*.png` | One-colour versions for light and dark surfaces |
-| `favicon.ico`                             | A site or documentation favicon                        |
+| File                                              | Use                                                    |
+| ------------------------------------------------- | ------------------------------------------------------ |
+| `mosaicshell-master-1500.png`                     | The master artwork, for store promo images and banners |
+| `compact-32/64/128/256/512.png`                   | The full-colour mark at each size                      |
+| `micro-16.png`, `micro-24.png`                    | Hand-tuned small sizes for toolbars and lists          |
+| `monochrome-dark-*.png`, `monochrome-white-*.png` | One-colour versions for light and dark surfaces        |
+| `favicon.ico`                                     | A site or documentation favicon                        |
 
 The extension's own icons are in `extension/icons/`: 16 and 32 are the brand's `micro-16` and `compact-32`, and 48 is
 the brand's `compact-128` scaled down, because the brand has no 48.
@@ -36,14 +36,14 @@ so it loses some contrast there. That comes from the mark itself and is not chan
 
 Sampled from the master artwork. The same seven values are in `assets/branding/palette.json`.
 
-| Name   | Hex       | Where it is in the mark        |
-| ------ | --------- | ------------------------------ |
-| Sky    | `#67B8E7` | Upper left tile                |
-| Indigo | `#5B62E6` | Top tile                       |
-| Violet | `#9D14E6` | Upper right tile               |
-| Green  | `#5BE077` | Lower left tile                |
-| Olive  | `#BBB555` | Bottom tile                    |
-| Amber  | `#B48331` | Lower right tile               |
+| Name   | Hex       | Where it is in the mark                         |
+| ------ | --------- | ----------------------------------------------- |
+| Sky    | `#67B8E7` | Upper left tile                                 |
+| Indigo | `#5B62E6` | Top tile                                        |
+| Violet | `#9D14E6` | Upper right tile                                |
+| Green  | `#5BE077` | Lower left tile                                 |
+| Olive  | `#BBB555` | Bottom tile                                     |
+| Amber  | `#B48331` | Lower right tile                                |
 | Night  | `#0E0231` | The centre diamond; dark text and dark surfaces |
 
 Use Night for text and dark backgrounds, and the six tile colours for accents. Do not recolour the mark.

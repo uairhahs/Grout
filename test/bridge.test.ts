@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createBridge, detectBrowser } from "../src/background/bridge.js";
-import { makeTimers } from "./helpers/fake-timers.mjs";
+import { createBridge, detectBrowser } from "../src/background/bridge.ts";
+import { makeTimers } from "./helpers/fake-timers.ts";
 
 const HOST = "com.mosaicshell.grout";
 
 /** The `chrome` the service worker sees, with everything it can be told recorded for the test. */
-function makeEnv({ tabs = [], connectThrows = false, replies = {} } = {}) {
+function makeEnv({
+  tabs = [],
+  connectThrows = false,
+  replies = {},
+}: any = {}): any {
   const timers = makeTimers();
-  const env = {
+  const env: any = {
     timers,
     ports: [],
     connectCalls: [],
@@ -39,7 +43,8 @@ function makeEnv({ tabs = [], connectThrows = false, replies = {} } = {}) {
       },
       connectNative(name) {
         env.connectCalls.push(name);
-        if (connectThrows) throw new Error("Specified native messaging host not found.");
+        if (connectThrows)
+          throw new Error("Specified native messaging host not found.");
         const onMessageListeners = [];
         const onDisconnectListeners = [];
         const port = {
@@ -63,7 +68,9 @@ function makeEnv({ tabs = [], connectThrows = false, replies = {} } = {}) {
         env.tabMessages.push({ tabId, message });
         if (message.kind === "snapshot") {
           if (!(tabId in replies))
-            throw new Error("Could not establish connection. Receiving end does not exist.");
+            throw new Error(
+              "Could not establish connection. Receiving end does not exist.",
+            );
           return replies[tabId];
         }
         return undefined;
@@ -87,32 +94,43 @@ function makeEnv({ tabs = [], connectThrows = false, replies = {} } = {}) {
 
   env.port = () => env.ports.at(-1);
   /** What the toolbar popup gets when it asks the worker: a message from an extension page, which has no tab. */
-  env.status = (sender = { id: "grout-extension-id", url: "chrome-extension://grout-extension-id/popup.html" }) => {
+  env.status = (
+    sender = {
+      id: "grout-extension-id",
+      url: "chrome-extension://grout-extension-id/popup.html",
+    },
+  ) => {
     let answer;
-    env.listeners.message.forEach((listener) => listener({ kind: "status" }, sender, (reply) => (answer = reply)));
+    env.listeners.message.forEach((listener) =>
+      listener({ kind: "status" }, sender, (reply) => (answer = reply)),
+    );
     return answer;
   };
   env.fromTab = (
     message,
     tab = { id: 7, windowId: 3, audible: true },
     origin = "https://music.youtube.com",
-  ) => env.listeners.message.forEach((l) => l(message, { tab, origin }, () => {}));
-  env.sessions = (port = env.port()) => port.sent.filter((m) => m.type === "session");
+  ) =>
+    env.listeners.message.forEach((l) => l(message, { tab, origin }, () => {}));
+  env.sessions = (port = env.port()) =>
+    port.sent.filter((m) => m.type === "session");
   return env;
 }
 
-const snapshot = (over = {}) => ({
+const snapshot = (over: Record<string, unknown> = {}) => ({
   title: "Humid",
   artist: "Moody Good",
   album: "",
-  artwork: [{ src: "https://i.ytimg.com/vi/x/sddefault.jpg", sizes: "320x180" }],
+  artwork: [
+    { src: "https://i.ytimg.com/vi/x/sddefault.jpg", sizes: "320x180" },
+  ],
   playbackState: "playing",
   ...over,
 });
 
-const media = (s) => ({ kind: "media", snapshot: s });
+const media = (s: unknown) => ({ kind: "media", snapshot: s });
 
-async function started(options) {
+async function started(options: any = {}): Promise<any> {
   const env = makeEnv(options);
   await env.bridge.start();
   return env;
@@ -124,14 +142,21 @@ describe("connecting", () => {
 
     assert.deepEqual(env.connectCalls, [HOST]);
     assert.deepEqual(env.port().sent, [
-      { type: "hello", protocol: 1, extensionVersion: "0.1.0", browser: "edge" },
+      {
+        type: "hello",
+        protocol: 1,
+        extensionVersion: "0.1.0",
+        browser: "edge",
+      },
     ]);
   });
 
   it("asks the browser to wake the worker regularly, so a sleeping worker reconnects", async () => {
     const env = await started();
 
-    assert.deepEqual(env.alarms, [{ name: "grout-keepalive", info: { periodInMinutes: 0.5 } }]);
+    assert.deepEqual(env.alarms, [
+      { name: "grout-keepalive", info: { periodInMinutes: 0.5 } },
+    ]);
   });
 
   it("keeps trying, with growing gaps, when the host is not installed", async () => {
@@ -154,7 +179,8 @@ describe("connecting", () => {
     await env.timers.advance(60_000);
 
     assert.ok(
-      env.connectCalls.length - calls >= 2 && env.connectCalls.length - calls <= 3,
+      env.connectCalls.length - calls >= 2 &&
+        env.connectCalls.length - calls <= 3,
       "about one attempt every 30 s",
     );
   });
@@ -226,7 +252,9 @@ describe("reporting what tabs play", () => {
   it("reports a tab's media with where it is and whether it is audible", async () => {
     const env = await started();
 
-    env.fromTab(media(snapshot({ rating: "liked", capabilities: ["rating", "dislike"] })));
+    env.fromTab(
+      media(snapshot({ rating: "liked", capabilities: ["rating", "dislike"] })),
+    );
 
     assert.deepEqual(env.sessions(), [
       {
@@ -237,7 +265,9 @@ describe("reporting what tabs play", () => {
         title: "Humid",
         artist: "Moody Good",
         album: "",
-        artwork: [{ src: "https://i.ytimg.com/vi/x/sddefault.jpg", sizes: "320x180" }],
+        artwork: [
+          { src: "https://i.ytimg.com/vi/x/sddefault.jpg", sizes: "320x180" },
+        ],
         playbackState: "playing",
         audible: true,
         rating: "liked",
@@ -379,8 +409,16 @@ describe("reporting what tabs play", () => {
   it("keeps two tabs apart", async () => {
     const env = await started();
 
-    env.fromTab(media(snapshot({ title: "A" })), { id: 1, windowId: 1, audible: true });
-    env.fromTab(media(snapshot({ title: "B" })), { id: 2, windowId: 1, audible: false });
+    env.fromTab(media(snapshot({ title: "A" })), {
+      id: 1,
+      windowId: 1,
+      audible: true,
+    });
+    env.fromTab(media(snapshot({ title: "B" })), {
+      id: 2,
+      windowId: 1,
+      audible: false,
+    });
     env.listeners.removed.forEach((l) => l(1));
 
     assert.deepEqual(
@@ -399,7 +437,11 @@ describe("reporting what tabs play", () => {
       { id: 7, windowId: 3, audible: true },
       "http://insecure.example",
     );
-    env.fromTab(media(snapshot()), { id: 7, windowId: 3, audible: true }, "chrome-extension://abc");
+    env.fromTab(
+      media(snapshot()),
+      { id: 7, windowId: 3, audible: true },
+      "chrome-extension://abc",
+    );
     env.fromTab({ kind: "other" });
     env.fromTab(undefined);
 
@@ -435,7 +477,11 @@ describe("the host", () => {
   it("asks for everything again after a resync", async () => {
     const env = await started();
     env.fromTab(media(snapshot()), { id: 1, windowId: 1, audible: true });
-    env.fromTab(media(snapshot({ title: "B" })), { id: 2, windowId: 1, audible: true });
+    env.fromTab(media(snapshot({ title: "B" })), {
+      id: 2,
+      windowId: 1,
+      audible: true,
+    });
     const before = env.sessions().length;
 
     env.port().emit({ type: "resync" });
@@ -503,7 +549,10 @@ describe("catching up after the worker restarts", () => {
   });
 
   it("survives a tab that cannot be asked", async () => {
-    const env = await started({ tabs: [{ id: 1, windowId: 1, audible: false }], replies: {} });
+    const env = await started({
+      tabs: [{ id: 1, windowId: 1, audible: false }],
+      replies: {},
+    });
 
     assert.deepEqual(env.sessions(), []);
   });
@@ -511,7 +560,9 @@ describe("catching up after the worker restarts", () => {
   it("does not report an answer from a page that is not https", async () => {
     const env = await started({
       tabs: [{ id: 1, windowId: 1, audible: true }],
-      replies: { 1: { origin: "http://insecure.example", snapshot: snapshot() } },
+      replies: {
+        1: { origin: "http://insecure.example", snapshot: snapshot() },
+      },
     });
 
     assert.deepEqual(env.sessions(), []);
@@ -522,7 +573,9 @@ describe("browser detection", () => {
   it("recognises Edge from its brand list", () => {
     assert.equal(
       detectBrowser({
-        userAgentData: { brands: [{ brand: "Chromium" }, { brand: "Microsoft Edge" }] },
+        userAgentData: {
+          brands: [{ brand: "Chromium" }, { brand: "Microsoft Edge" }],
+        },
         userAgent: "",
       }),
       "edge",
@@ -531,7 +584,9 @@ describe("browser detection", () => {
 
   it("recognises Edge from the user agent when there is no brand list", () => {
     assert.equal(
-      detectBrowser({ userAgent: "Mozilla/5.0 Chrome/153.0 Safari/537.36 Edg/153.0" }),
+      detectBrowser({
+        userAgent: "Mozilla/5.0 Chrome/153.0 Safari/537.36 Edg/153.0",
+      }),
       "edge",
     );
   });
@@ -550,7 +605,8 @@ describe("browser detection", () => {
 
 describe("connection status, for the toolbar popup", () => {
   const NOT_FOUND = "Specified native messaging host not found.";
-  const FORBIDDEN = "Access to the specified native messaging host is forbidden.";
+  const FORBIDDEN =
+    "Access to the specified native messaging host is forbidden.";
 
   it("starts as starting, before the worker has tried to connect", () => {
     const env = makeEnv();
@@ -615,13 +671,21 @@ describe("connection status, for the toolbar popup", () => {
     await env.bridge.start();
     env.lastError = { message: NOT_FOUND };
     env.port().disconnect();
-    assert.equal(env.badge.at(-1), "!", "the host is not set up: the user has to act");
+    assert.equal(
+      env.badge.at(-1),
+      "!",
+      "the host is not set up: the user has to act",
+    );
 
     env.lastError = undefined;
     await env.timers.advance(2000);
     env.port().emit({ type: "resync" });
 
-    assert.equal(env.badge.at(-1), "", "MosaicShell answered, so there is nothing left to do");
+    assert.equal(
+      env.badge.at(-1),
+      "",
+      "MosaicShell answered, so there is nothing left to do",
+    );
   });
 
   it("does not badge a MosaicShell that is simply not running", async () => {
@@ -646,10 +710,25 @@ describe("connection status, for the toolbar popup", () => {
   it("tells the popup what each tab is reporting, and drops it when the tab goes", async () => {
     const env = makeEnv();
     await env.bridge.start();
-    env.fromTab({ kind: "media", snapshot: { title: "Humid", artist: "Moody Good", album: "", artwork: [], playbackState: "playing" } });
+    env.fromTab({
+      kind: "media",
+      snapshot: {
+        title: "Humid",
+        artist: "Moody Good",
+        album: "",
+        artwork: [],
+        playbackState: "playing",
+      },
+    });
 
     const [tab] = env.status().sessions;
-    assert.deepEqual(tab, { tabId: 7, origin: "https://music.youtube.com", title: "Humid", artist: "Moody Good", playbackState: "playing" });
+    assert.deepEqual(tab, {
+      tabId: 7,
+      origin: "https://music.youtube.com",
+      title: "Humid",
+      artist: "Moody Good",
+      playbackState: "playing",
+    });
 
     env.listeners.removed.forEach((l) => l(7));
     assert.deepEqual(env.status().sessions, []);
@@ -663,7 +742,10 @@ describe("connection status, for the toolbar popup", () => {
     const env = makeEnv();
     await env.bridge.start();
 
-    const popup = { id: "grout-extension-id", url: "chrome-extension://grout-extension-id/popup.html" };
+    const popup = {
+      id: "grout-extension-id",
+      url: "chrome-extension://grout-extension-id/popup.html",
+    };
     const inATab = { ...popup, tab: { id: 3 } };
     assert.equal(env.status(popup).state, "waiting");
     assert.equal(env.status(inATab).state, "waiting");
@@ -673,10 +755,34 @@ describe("connection status, for the toolbar popup", () => {
     const env = makeEnv();
     await env.bridge.start();
 
-    assert.equal(env.status({ id: "grout-extension-id", tab: { id: 3 }, url: "https://music.youtube.com/watch?v=x" }), undefined);
-    assert.equal(env.status({ id: "some-other-extension", url: "chrome-extension://some-other-extension/popup.html" }), undefined);
-    assert.equal(env.status({ id: "grout-extension-id", url: "chrome-extension://some-other-extension/popup.html" }), undefined, "the id and the address must agree");
-    assert.equal(env.status({ id: "grout-extension-id" }), undefined, "no address at all");
+    assert.equal(
+      env.status({
+        id: "grout-extension-id",
+        tab: { id: 3 },
+        url: "https://music.youtube.com/watch?v=x",
+      }),
+      undefined,
+    );
+    assert.equal(
+      env.status({
+        id: "some-other-extension",
+        url: "chrome-extension://some-other-extension/popup.html",
+      }),
+      undefined,
+    );
+    assert.equal(
+      env.status({
+        id: "grout-extension-id",
+        url: "chrome-extension://some-other-extension/popup.html",
+      }),
+      undefined,
+      "the id and the address must agree",
+    );
+    assert.equal(
+      env.status({ id: "grout-extension-id" }),
+      undefined,
+      "no address at all",
+    );
     assert.equal(env.status({}), undefined);
   });
 });

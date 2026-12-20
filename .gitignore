@@ -7,3 +7,6 @@ store/
 
 # Ignore local environment files
 .local
+
+# Ignore Python bytecode caches
+__pycache__/

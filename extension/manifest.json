@@ -21,10 +21,7 @@
   },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt0jlQSR8WWFCY+5BkNZAf3GAUxjRBb0qIjwmrbHnOVz3JJ7xadg8Se723Wo1LneCIqyYdNrE9vdNfoEFqr5xLtx989ouuXeWnG/ImDdTP83n7LMsdc1NbCoGLEtYg71jLGTvDOv22AADAZKX7FwOswfIRuETyRsyHdnGYSqwOqHPLWNwOnzeTCATVTEmcSBzVHdIGsv1X8wP3wEO9WrXckw5Kb5b6HoxZLbTnuvPvSTZjQRBGPu7/DCIZjeIFbENO3JSikNTSXckxONX4VPLtj54iZUtBJU+7xYUTnQsuTHJm2LLXJh4PK5cNqKsFpWiOHTjWkC88SCDe3xHpFLqwQIDAQAB",
   "minimum_chrome_version": "116",
-  "permissions": [
-    "nativeMessaging",
-    "alarms"
-  ],
+  "permissions": ["nativeMessaging", "alarms", "storage"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -37,9 +34,7 @@
         "https://open.spotify.com/*",
         "https://soundcloud.com/*"
       ],
-      "js": [
-        "page.js"
-      ],
+      "js": ["page.js"],
       "world": "MAIN",
       "run_at": "document_idle"
     },
@@ -50,9 +45,7 @@
         "https://open.spotify.com/*",
         "https://soundcloud.com/*"
       ],
-      "js": [
-        "content.js"
-      ],
+      "js": ["content.js"],
       "run_at": "document_idle"
     }
   ]

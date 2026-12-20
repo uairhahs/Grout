@@ -93,6 +93,9 @@ npm test          # builds, then runs the tests (Node 22 or later; CI runs Node 
 npm run typecheck
 ```
 
+Build and test scripts are TypeScript and run through `tsx`. Production code and scripts are typechecked strictly; tests use
+`tsconfig.test.json` because their browser fakes are intentionally partial. The Pillow icon generator remains Python.
+
 The tests run the page adapters, the content script's mapping and the service worker's logic against fakes of the
 site and of `chrome`. There is no browser in the loop; MosaicShell's repository has an end-to-end script that drives a
 real browser, the real relay and a stand-in for the Host.
@@ -142,20 +145,20 @@ which must be added there before that copy is trusted.
 **Versions** follow MosaicShell's date-build scheme, `yyyy.M.d-b{run_number}` (UTC date, no zero padding), which is
 also the release tag. A browser's manifest `version` accepts only dot-separated integers, so the packaged manifest
 gets `version` `yyyy.M.d.{run_number}` for the browser to compare and `version_name` `yyyy.M.d-b{run_number}` for
-people to read. The source manifest is never edited. See `scripts/version.mjs`.
+people to read. The source manifest is never edited. See `scripts/version.ts`.
 
 **The extension ID** is fixed by the public `key` in `extension/manifest.json`, which is the Chrome Web Store listing's
 public key. MosaicShell's native host allows that ID, so the key must never change. The key is public and safe to keep
 in the repository, and nothing needs a private key: releases are plain zips and the stores sign their own packages.
-`scripts/extension-id.mjs` derives the ID from the manifest, the tests check it, and the release notes state it.
+`scripts/extension-id.ts` derives the ID from the manifest, the tests check it, and the release notes state it.
 
 **Uploading to a store.** The Chrome Web Store and Edge Add-ons refuse a manifest with a `key` ("key field is not
 allowed in manifest") and a `description` over 132 characters. Upload the `-store.zip` (or run `npm run package:store`
-and zip the `store` folder). `scripts/store-package.mjs` makes it and fails the build if the name or description is over
+and zip the `store` folder). `scripts/store-package.ts` makes it and fails the build if the name or description is over
 what a store accepts, and a test keeps the source manifest inside those limits.
 
 A store picks the listing's extension ID itself. The Chrome Web Store listing is already done: its public key is the
-manifest's `key`, its ID is pinned in `test/manifest.test.mjs`, and MosaicShell allows it. For another store, such as
+manifest's `key`, its ID is pinned in `test/manifest.test.ts`, and MosaicShell allows it. For another store, such as
 Edge Add-ons, which assigns a different ID from Chrome's, after the first upload:
 
 1. Open the item's **Package** tab in the developer dashboard and choose **View public key**. Do not replace the

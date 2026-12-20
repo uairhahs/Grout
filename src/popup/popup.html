@@ -20,6 +20,29 @@
         <p id="track-title" class="track-title"></p>
         <p class="track-line"><span id="track-artist"></span> <span id="track-state" class="state"></span></p>
       </div>
+
+      <section id="sites-section" class="sites" data-open="false" aria-labelledby="sites-heading">
+        <div class="sites-head">
+          <h2 id="sites-heading">Report from <span id="sites-summary" class="summary">All</span></h2>
+          <div class="split" role="group" aria-label="Sites to report from">
+            <button id="sites-reset" class="split-lead" type="button" aria-label="Report from all sites" title="Report from all sites" aria-disabled="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path fill="currentColor" d="M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41L6 19l1.41-1.41L1.83 12 .41 13.41z" />
+              </svg>
+            </button>
+            <button id="sites-toggle" class="split-trail" type="button" aria-label="Choose sites" aria-expanded="false" aria-controls="sites-panel">
+              <svg class="chevron" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path fill="currentColor" d="M7 10l5 5 5-5z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="sites-panel" class="panel" inert>
+          <div class="panel-inner">
+            <ul id="sites"></ul>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer>
