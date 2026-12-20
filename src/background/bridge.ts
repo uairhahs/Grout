@@ -2,6 +2,48 @@
 // the Host's rating commands to the right tab. It is a factory over `chrome` and timers so it can be tested
 // without a browser.
 
+import type { Artwork, PlaybackState, Rating, WireSnapshot } from "../wire.ts";
+
+type Browser = "chrome" | "edge";
+type LinkState =
+  "starting" | "waiting" | "connected" | "unavailable" | "refused";
+type TimerHandle = number | ReturnType<typeof setTimeout>;
+type BrowserNavigator = {
+  userAgentData?: { brands?: { brand: string }[] };
+  userAgent?: string;
+};
+type SnapshotInput = Partial<WireSnapshot>;
+type Session = {
+  tab: { id: number; windowId: number; audible: boolean };
+  origin: string;
+  snapshot: SnapshotInput;
+};
+type SessionMessage = {
+  type: "session";
+  tabId: number;
+  windowId: number;
+  origin: string;
+  title: string;
+  artist: string;
+  album: string;
+  artwork: Artwork[];
+  playbackState: PlaybackState | undefined;
+  audible: boolean;
+  rating?: Rating;
+  capabilities?: string[];
+};
+type HostMessage = { type?: unknown; tabId?: unknown; action?: unknown };
+type ContentMessage = { kind?: unknown; snapshot?: SnapshotInput | null };
+type BridgeOptions = {
+  chrome: typeof chrome;
+  version: string;
+  browser: Browser;
+  setTimeout: (fn: () => void, ms?: number) => TimerHandle;
+  clearTimeout: (id: TimerHandle | undefined) => void;
+  setInterval: (fn: () => void, ms: number) => TimerHandle;
+  clearInterval: (id: TimerHandle | undefined) => void;
+};
+
 export const HOST_NAME = "com.mosaicshell.grout";
 export const PROTOCOL_VERSION = 1;
 
@@ -11,18 +53,24 @@ const FIRST_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30_000;
 const COMMANDS = new Set(["like", "dislike", "clear"]);
 
-export function detectBrowser(nav) {
+export function detectBrowser(nav: BrowserNavigator): Browser {
   const brands = nav.userAgentData?.brands ?? [];
   if (brands.some((b) => b.brand === "Microsoft Edge")) return "edge";
   return /\bEdg\//.test(nav.userAgent ?? "") ? "edge" : "chrome";
 }
 
-const isHttps = (origin) => typeof origin === "string" && origin.startsWith("https://");
-const text = (value) => (typeof value === "string" ? value : "");
+const isHttps = (origin: unknown): origin is string =>
+  typeof origin === "string" && origin.startsWith("https://");
+const text = (value: unknown): string =>
+  typeof value === "string" ? value : "";
+const errorMessage = (error: unknown): string =>
+  typeof error === "object" && error !== null && "message" in error
+    ? String(error.message ?? "")
+    : "";
 
 /** How the link to MosaicShell is doing. The toolbar popup shows it, and the two that need the user to act get a badge. */
-const NEEDS_ACTION = new Set(["unavailable", "refused"]);
-const LINK_TITLES = {
+const NEEDS_ACTION = new Set<LinkState>(["unavailable", "refused"]);
+const LINK_TITLES: Record<LinkState, string> = {
   starting: "Grout: starting",
   waiting: "Grout: waiting for MosaicShell",
   connected: "Grout: connected to MosaicShell",
@@ -33,7 +81,7 @@ const LINK_TITLES = {
 const BADGE_COLOR = "#B48331";
 
 /** What a browser's reason for closing the native port means. Anything else is the relay or MosaicShell simply not being there yet. */
-export function linkFor(reason) {
+export function linkFor(reason: string): LinkState {
   if (/not found/i.test(reason)) return "unavailable";
   if (/forbidden|not allowed/i.test(reason)) return "refused";
   return "waiting";
@@ -47,26 +95,29 @@ export function createBridge({
   clearTimeout,
   setInterval,
   clearInterval,
-}) {
+}: BridgeOptions) {
   /** tabId -> what that tab last said it plays. Held even while there is no connection. */
-  const sessions = new Map();
+  const sessions = new Map<number, Session>();
   /** tabId -> the last report sent on the current port, so an unchanged report is not sent twice. */
-  const lastSent = new Map();
-  let port = null;
-  let retryTimer = null;
-  let pingTimer = null;
+  const lastSent = new Map<number, string>();
+  let port: chrome.runtime.Port | null = null;
+  let retryTimer: TimerHandle | undefined;
+  let pingTimer: TimerHandle | undefined;
   let attempt = 0;
-  let link = "starting";
+  let link: LinkState = "starting";
 
-  function setLink(next) {
+  function setLink(next: LinkState): void {
     if (next === link) return;
     link = next;
 
     const action = chrome.action;
     if (!action) return;
     const ignore = () => {}; // the button may not be ready yet; the next change tries again
-    action.setBadgeText({ text: NEEDS_ACTION.has(link) ? "!" : "" })?.catch?.(ignore);
-    if (NEEDS_ACTION.has(link)) action.setBadgeBackgroundColor({ color: BADGE_COLOR })?.catch?.(ignore);
+    action
+      .setBadgeText({ text: NEEDS_ACTION.has(link) ? "!" : "" })
+      ?.catch?.(ignore);
+    if (NEEDS_ACTION.has(link))
+      action.setBadgeBackgroundColor({ color: BADGE_COLOR })?.catch?.(ignore);
     action.setTitle({ title: LINK_TITLES[link] })?.catch?.(ignore);
   }
 
@@ -85,17 +136,22 @@ export function createBridge({
     };
   }
 
-  function post(message) {
+  function post(message: unknown): boolean {
+    const currentPort = port;
+    if (!currentPort) return false;
     try {
-      port.postMessage(message);
+      currentPort.postMessage(message);
       return true;
     } catch {
       return false;
     }
   }
 
-  function buildSession(tabId, { tab, origin, snapshot }) {
-    const session = {
+  function buildSession(
+    tabId: number,
+    { tab, origin, snapshot }: Session,
+  ): SessionMessage {
+    const session: SessionMessage = {
       type: "session",
       tabId,
       windowId: tab.windowId,
@@ -108,13 +164,16 @@ export function createBridge({
       audible: tab.audible === true,
     };
     if (snapshot.rating) session.rating = snapshot.rating;
-    if (Array.isArray(snapshot.capabilities) && snapshot.capabilities.length > 0) {
+    if (
+      Array.isArray(snapshot.capabilities) &&
+      snapshot.capabilities.length > 0
+    ) {
       session.capabilities = snapshot.capabilities;
     }
     return session;
   }
 
-  function flush(tabId) {
+  function flush(tabId: number): void {
     const entry = sessions.get(tabId);
     if (!entry || !port) return;
     const message = buildSession(tabId, entry);
@@ -127,22 +186,28 @@ export function createBridge({
     for (const tabId of sessions.keys()) flush(tabId);
   }
 
-  function remove(tabId) {
+  function remove(tabId: number): void {
     if (!sessions.delete(tabId)) return;
     if (lastSent.delete(tabId) && port) post({ type: "removed", tabId });
   }
 
-  function upsert(tab, origin, snapshot) {
+  function upsert(
+    tab: chrome.tabs.Tab,
+    origin: string,
+    snapshot: SnapshotInput | null | undefined,
+  ): void {
+    const tabId = tab.id;
+    if (typeof tabId !== "number") return;
     if (!snapshot || typeof snapshot !== "object") {
-      remove(tab.id);
+      remove(tabId);
       return;
     }
-    sessions.set(tab.id, {
-      tab: { id: tab.id, windowId: tab.windowId, audible: tab.audible === true },
+    sessions.set(tabId, {
+      tab: { id: tabId, windowId: tab.windowId, audible: tab.audible === true },
       origin,
       snapshot,
     });
-    flush(tab.id);
+    flush(tabId);
   }
 
   function scheduleReconnect() {
@@ -152,7 +217,7 @@ export function createBridge({
     retryTimer = setTimeout(connect, delay);
   }
 
-  function onDisconnect(closed) {
+  function onDisconnect(closed: chrome.runtime.Port): void {
     // Reading lastError marks it as handled, which the browser needs or it logs an unchecked runtime error. It also says
     // why the port closed, which is what tells "not set up" from "not running".
     const reason = chrome.runtime.lastError?.message ?? "";
@@ -160,15 +225,17 @@ export function createBridge({
     port = null;
     lastSent.clear();
     clearInterval(pingTimer);
-    pingTimer = null;
+    pingTimer = undefined;
     setLink(linkFor(reason));
     scheduleReconnect();
   }
 
-  function sendCommand(message) {
+  function sendCommand(message: HostMessage): void {
     if (
+      typeof message.tabId !== "number" ||
       !Number.isInteger(message.tabId) ||
       !sessions.has(message.tabId) ||
+      typeof message.action !== "string" ||
       !COMMANDS.has(message.action)
     )
       return;
@@ -177,7 +244,7 @@ export function createBridge({
       .catch(() => {});
   }
 
-  function onHostMessage(message) {
+  function onHostMessage(message: HostMessage | null | undefined): void {
     // Any answer means the Host is really there, so the next disconnect starts the retry gaps again.
     attempt = 0;
     setLink("connected");
@@ -196,7 +263,7 @@ export function createBridge({
     try {
       opened = chrome.runtime.connectNative(HOST_NAME);
     } catch (error) {
-      setLink(linkFor(error?.message ?? ""));
+      setLink(linkFor(errorMessage(error)));
       scheduleReconnect();
       return;
     }
@@ -205,16 +272,25 @@ export function createBridge({
     setLink("waiting");
     opened.onMessage.addListener(onHostMessage);
     opened.onDisconnect.addListener(() => onDisconnect(opened));
-    post({ type: "hello", protocol: PROTOCOL_VERSION, extensionVersion: version, browser });
+    post({
+      type: "hello",
+      protocol: PROTOCOL_VERSION,
+      extensionVersion: version,
+      browser,
+    });
     pingTimer = setInterval(() => post({ type: "ping" }), PING_MS);
     flushAll();
   }
 
-  function onContentMessage(message, sender) {
+  function onContentMessage(
+    message: ContentMessage | null | undefined,
+    sender: chrome.runtime.MessageSender,
+  ): void {
     if (message?.kind !== "media") return;
-    const tab = sender?.tab;
-    if (!tab || !Number.isInteger(tab.id) || !isHttps(sender.origin)) return;
-    upsert(tab, sender.origin, message.snapshot);
+    const tab = sender.tab;
+    const origin = sender.origin;
+    if (!tab || typeof tab.id !== "number" || !isHttps(origin)) return;
+    upsert(tab, origin, message.snapshot);
   }
 
   /**
@@ -222,12 +298,22 @@ export function createBridge({
    * page, so its url is the website's; another extension has another id. (A tab has nothing to do with it: the popup
    * has none, and an extension page opened in a tab does.)
    */
-  function isOwnPage(sender) {
-    return sender?.id === chrome.runtime.id && typeof sender.url === "string" && sender.url.startsWith("chrome-extension://" + chrome.runtime.id + "/");
+  function isOwnPage(
+    sender: chrome.runtime.MessageSender | undefined,
+  ): boolean {
+    return (
+      sender?.id === chrome.runtime.id &&
+      typeof sender.url === "string" &&
+      sender.url.startsWith("chrome-extension://" + chrome.runtime.id + "/")
+    );
   }
 
   /** The toolbar popup asks for the status; a page's content script sends media and gets no answer. */
-  function onMessage(message, sender, sendResponse) {
+  function onMessage(
+    message: ContentMessage | null | undefined,
+    sender: chrome.runtime.MessageSender,
+    sendResponse: (response?: unknown) => void,
+  ): void {
     if (message?.kind === "status") {
       if (isOwnPage(sender)) sendResponse(status());
       return;
@@ -235,7 +321,10 @@ export function createBridge({
     onContentMessage(message, sender);
   }
 
-  function onTabUpdated(tabId, changeInfo) {
+  function onTabUpdated(
+    tabId: number,
+    changeInfo: chrome.tabs.TabChangeInfo,
+  ): void {
     // A tab that starts loading a new page has left its media. The new page may have no content script (a blank
     // tab, an http page), so nothing there could say so; if it does play media its script reports it again.
     if (changeInfo?.status === "loading") {
@@ -250,8 +339,8 @@ export function createBridge({
   }
 
   /** After the worker restarts it knows nothing; ask every tab what it is playing. */
-  async function recover() {
-    let tabs;
+  async function recover(): Promise<void> {
+    let tabs: chrome.tabs.Tab[];
     try {
       tabs = await chrome.tabs.query({});
     } catch {
@@ -259,18 +348,22 @@ export function createBridge({
     }
     await Promise.all(
       tabs.map(async (tab) => {
-        let reply;
+        if (typeof tab.id !== "number") return;
+        let reply:
+          { snapshot?: SnapshotInput | null; origin?: unknown } | undefined;
         try {
           reply = await chrome.tabs.sendMessage(tab.id, { kind: "snapshot" });
         } catch {
           return; // No content script in that tab.
         }
-        if (reply?.snapshot && isHttps(reply.origin)) upsert(tab, reply.origin, reply.snapshot);
+        if (!reply?.snapshot) return;
+        const origin = reply.origin;
+        if (isHttps(origin)) upsert(tab, origin, reply.snapshot);
       }),
     );
   }
 
-  async function start() {
+  async function start(): Promise<void> {
     // Listeners are registered before anything is awaited, as a service worker must.
     chrome.runtime.onMessage.addListener(onMessage);
     chrome.tabs.onRemoved.addListener(remove);

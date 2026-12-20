@@ -4,11 +4,15 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { packageForStore, storeManifest, storeProblems } from "../scripts/store-package.mjs";
+import {
+  packageForStore,
+  storeManifest,
+  storeProblems,
+} from "../scripts/store-package.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const manifest = (over = {}) => ({
+const manifest = (over: Record<string, unknown> = {}) => ({
   manifest_version: 3,
   name: "Grout",
   version: "2026.9.20.5",
@@ -20,18 +24,21 @@ const manifest = (over = {}) => ({
 });
 
 /** A built package on disk: a manifest and a few other files. */
-function build(over) {
+function build(over: Record<string, unknown> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "grout-store-"));
   const dist = path.join(dir, "dist");
   fs.mkdirSync(path.join(dist, "icons"), { recursive: true });
-  fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify(manifest(over), null, 2));
+  fs.writeFileSync(
+    path.join(dist, "manifest.json"),
+    JSON.stringify(manifest(over), null, 2),
+  );
   fs.writeFileSync(path.join(dist, "page.js"), "// page");
   fs.writeFileSync(path.join(dist, "LICENSE"), "the license");
   fs.writeFileSync(path.join(dist, "icons", "icon-128.png"), "png");
   return { dir, dist, out: path.join(dir, "store") };
 }
 
-const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+const read = (file: string): any => JSON.parse(fs.readFileSync(file, "utf8"));
 
 describe("the copy for a store", () => {
   it("is the same manifest without the key, which a store refuses on a new item, and nothing else changed", () => {
@@ -47,7 +54,11 @@ describe("the copy for a store", () => {
     packageForStore(dist, out);
 
     for (const file of ["page.js", "LICENSE", "icons/icon-128.png"]) {
-      assert.equal(fs.readFileSync(path.join(out, file), "utf8"), fs.readFileSync(path.join(dist, file), "utf8"), file);
+      assert.equal(
+        fs.readFileSync(path.join(out, file), "utf8"),
+        fs.readFileSync(path.join(dist, file), "utf8"),
+        file,
+      );
     }
     assert.equal(read(path.join(out, "manifest.json")).key, undefined);
   });
@@ -67,7 +78,10 @@ describe("the copy for a store", () => {
 
     packageForStore(dist, out);
 
-    assert.equal(read(path.join(dist, "manifest.json")).key, "MIIB-a-public-key");
+    assert.equal(
+      read(path.join(dist, "manifest.json")).key,
+      "MIIB-a-public-key",
+    );
   });
 
   it("starts clean, so nothing left from an earlier package can end up in the upload", () => {
@@ -90,10 +104,22 @@ describe("the copy for a store", () => {
 
 describe("what a store refuses in a manifest", () => {
   it("is a description over 132 characters, a name over 75, or a key left in", () => {
-    assert.deepEqual(storeProblems({ name: "Grout", description: "x".repeat(132) }), []);
-    assert.match(storeProblems({ name: "Grout", description: "x".repeat(133) }).join(), /description.*133.*132/);
-    assert.match(storeProblems({ name: "n".repeat(76), description: "ok" }).join(), /name.*76.*75/);
-    assert.match(storeProblems({ name: "Grout", description: "ok", key: "k" }).join(), /key/);
+    assert.deepEqual(
+      storeProblems({ name: "Grout", description: "x".repeat(132) }),
+      [],
+    );
+    assert.match(
+      storeProblems({ name: "Grout", description: "x".repeat(133) }).join(),
+      /description.*133.*132/,
+    );
+    assert.match(
+      storeProblems({ name: "n".repeat(76), description: "ok" }).join(),
+      /name.*76.*75/,
+    );
+    assert.match(
+      storeProblems({ name: "Grout", description: "ok", key: "k" }).join(),
+      /key/,
+    );
   });
 
   it("does not trouble the real manifest once the key is taken out", () => {

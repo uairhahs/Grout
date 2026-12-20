@@ -1,4 +1,4 @@
-import { createBridge, detectBrowser } from "./bridge.js";
+import { createBridge, detectBrowser } from "./bridge.ts";
 
 createBridge({
   chrome,

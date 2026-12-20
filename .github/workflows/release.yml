@@ -8,11 +8,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish a GitHub release. Untick to build and package only and keep the package as a workflow artifact.
-        type: boolean
-        default: true
 
 defaults:
   run:
@@ -75,7 +70,7 @@ jobs:
         run: |
           # The same package without the manifest key, which the Chrome Web Store and Edge Add-ons refuse on a new item.
           # The script also fails the build if the name or description is over what a store accepts.
-          node scripts/store-package.mjs dist store
+          node --import tsx scripts/store-package.ts dist store
           (cd store && zip -r -X "../Grout-$TAG-store.zip" .)
 
       - name: Compute release checksums
@@ -98,12 +93,12 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub release
-        if: github.event_name == 'push' || inputs.publish
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.name }}
         run: |
-          id="$(node scripts/extension-id.mjs dist/manifest.json)"
+          id="$(node --import tsx scripts/extension-id.ts dist/manifest.json)"
 
           cat > notes.md <<EOF
           ## Install

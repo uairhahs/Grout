@@ -8,20 +8,30 @@ const TAG = /^([1-9]\d{3})\.([1-9]\d?)\.([1-9]\d?)-b([1-9]\d*)$/;
 const MAX_PART = 65535;
 
 /** The tag for a UTC date and a workflow run number: what the release workflow computes with `date -u`. */
-export function releaseTag(date, run) {
+export function releaseTag(date: Date, run: number): string {
   return `${date.getUTCFullYear()}.${date.getUTCMonth() + 1}.${date.getUTCDate()}-b${run}`;
 }
 
 /** The two manifest fields for a release tag; throws for anything a browser would refuse. */
-export function manifestVersions(tag) {
+export function manifestVersions(tag: string): {
+  version: string;
+  version_name: string;
+} {
   const match = TAG.exec(tag);
-  if (!match) throw new Error(`"${tag}" is not a release tag of the form yyyy.M.d-b{run}`);
+  if (!match)
+    throw new Error(
+      `"${tag}" is not a release tag of the form yyyy.M.d-b{run}`,
+    );
 
   const [year, month, day, run] = match.slice(1).map(Number);
-  if (month < 1 || month > 12 || day < 1 || day > 31) throw new Error(`"${tag}" is not a calendar date`);
+  if (month < 1 || month > 12 || day < 1 || day > 31)
+    throw new Error(`"${tag}" is not a calendar date`);
   if (run < 1) throw new Error(`"${tag}" has a run number below 1`);
   for (const part of [year, month, day, run]) {
-    if (part > MAX_PART) throw new Error(`"${tag}" has a part above ${MAX_PART}, which a browser's version cannot hold`);
+    if (part > MAX_PART)
+      throw new Error(
+        `"${tag}" has a part above ${MAX_PART}, which a browser's version cannot hold`,
+      );
   }
 
   return { version: `${year}.${month}.${day}.${run}`, version_name: tag };
