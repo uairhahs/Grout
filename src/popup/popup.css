@@ -1,10 +1,11 @@
-/* MosaicShell's palette (docs/branding.md): Night for dark surfaces and text, and the tile colours for status. */
+/* MosaicShell's palette (docs/branding.md): Night for dark surfaces and text, and the tile colours for status.
+   Attention is its own colour, the same one as in MosaicShell's Settings. */
 :root {
   color-scheme: light dark;
   --night: #0e0231;
   --sky: #67b8e7;
   --green: #5be077;
-  --amber: #b48331;
+  --attention: #e5602b;
   --accent: #1d6ea6;
 
   --bg: #f7f5ff;
@@ -78,7 +79,7 @@ p {
 }
 
 [data-tone="attention"] .dot {
-  background: var(--amber);
+  background: var(--attention);
 }
 
 .body {
@@ -93,8 +94,80 @@ p {
   border-radius: 8px;
 }
 
-.track[hidden] {
-  display: none;
+[hidden] {
+  display: none !important;
+}
+
+.code {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.paired {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+/* The split button's height, tone and state layer, in one piece: tonal for the main action, outlined for the rest. */
+.button {
+  --layer: 0%;
+  height: 32px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--text) var(--layer), transparent);
+  cursor: pointer;
+  transition:
+    border-radius 350ms var(--spring),
+    box-shadow 200ms var(--emphasized);
+}
+
+.button[data-main="true"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--sky) 26%, var(--bg));
+}
+
+.button:hover:enabled {
+  --layer: 8%;
+}
+
+.button:active:enabled {
+  --layer: 10%;
+  border-radius: 8px;
+}
+
+.button:focus-visible {
+  --layer: 10%;
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  background: color-mix(in srgb, var(--sky) 10%, var(--bg));
+  color: var(--muted);
+  cursor: default;
 }
 
 .track-title {
@@ -360,6 +433,7 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .button,
   .split button,
   .chevron,
   .panel,

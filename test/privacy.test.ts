@@ -37,12 +37,31 @@ describe("the privacy policy", () => {
     assert.match(privacy, /every 30 seconds/);
   });
 
-  it("says the extension keeps only the site switches, on this computer, and makes no network requests, only while the built code does just that", () => {
+  const built = (file: string) =>
+    fs.readFileSync(path.join(root, "dist", `${file}.js`), "utf8");
+
+  it("says the only connection is to this computer, only while the built code opens no other", () => {
+    assert.match(privacy, /Grout makes no requests to any server or website/);
+    assert.match(privacy, /`127\.0\.0\.1`, an address that only ever means/);
+    const code = built("background");
+    assert.equal(code.match(/new WebSocket\(/g)?.length, 1);
+    assert.deepEqual(code.match(/\bwss?:\/\/[^/]*/g), ["ws://127.0.0.1:${port}"]);
+  });
+
+  it("says the pairing is kept in the browser's database, only while nothing else is there", () => {
+    assert.match(privacy, /the browser's database for Grout/);
+    const code = built("background");
+    assert.equal(code.match(/indexedDB\.open\(/g)?.length, 1);
+    assert.equal(code.match(/createObjectStore\(/g)?.length, 1);
+  });
+
+  it("says the extension otherwise keeps only the site switches, on this computer, and makes no requests, only while the built code does just that", () => {
     for (const file of ["background", "content", "page", "popup"]) {
-      const code = fs.readFileSync(
-        path.join(root, "dist", `${file}.js`),
-        "utf8",
-      );
+      // The worker's one connection and one database are checked above.
+      const code =
+        file === "background"
+          ? built(file).replace(/\bWebSocket\b|\bindexedDB\b/g, "")
+          : built(file);
       assert.doesNotMatch(
         code,
         /chrome\.storage\.(sync|session|managed)|localStorage|sessionStorage|indexedDB|document\.cookie|chrome\.cookies|chrome\.history|\bfetch\s*\(|XMLHttpRequest|WebSocket/,
