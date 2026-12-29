@@ -12,13 +12,26 @@ const mac = (key, label, ...parts) =>
 const sha = (...parts) =>
   nodeCrypto.createHash("sha256").update(Buffer.concat(parts)).digest();
 
-/** Lets everything that is under way finish, up to where it waits for a timer or a person. */
+// Web Crypto works on real threads, so how many turns of the event loop it takes depends on how busy the machine is.
+// Counting what is under way lets `settle` wait for it instead of guessing.
+let underWay = 0;
+const subtle = crypto.subtle as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+for (const name of ["generateKey", "importKey", "exportKey", "deriveBits", "deriveKey", "digest", "sign", "verify", "encrypt", "decrypt"]) {
+  const real = subtle[name].bind(crypto.subtle);
+  subtle[name] = (...args) => {
+    underWay++;
+    return real(...args).finally(() => underWay--);
+  };
+}
+
+/** Waits until nothing is left to do: no cryptography under way, for several turns of the event loop in a row. */
 export async function settle(): Promise<void> {
-  for (let i = 0; i < 40; i++)
+  const end = Date.now() + 10_000;
+  for (let quiet = 0; quiet < 10; ) {
     await new Promise((resolve) => setImmediate(resolve));
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  for (let i = 0; i < 10; i++)
-    await new Promise((resolve) => setImmediate(resolve));
+    quiet = underWay === 0 ? quiet + 1 : 0;
+    if (Date.now() > end) throw new Error("the cryptography did not finish");
+  }
 }
 
 export function makeShell({ port = 27316, running = true }: any = {}): any {
