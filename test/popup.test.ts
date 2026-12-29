@@ -94,6 +94,90 @@ describe("what the popup says about the link to MosaicShell", () => {
   });
 });
 
+describe("pairing, for a MosaicShell that native messaging cannot reach", () => {
+  const pairing = (over = {}) => ({ open: false, ...over });
+  const labels = (view) => view.actions?.map((a) => a.label);
+
+  it("says where to start, and lights the button once MosaicShell is ready", () => {
+    const closed = describeStatus(
+      status("unpaired", { pairing: pairing() }),
+      7,
+    );
+    assert.equal(closed.tone, "attention");
+    assert.equal(closed.heading, "Not paired with MosaicShell");
+    assert.match(closed.body, /Settings, Browser media/);
+    assert.equal(closed.actions[0].disabled, true);
+
+    const open = describeStatus(
+      status("unpaired", { pairing: pairing({ open: true }) }),
+      7,
+    );
+    assert.equal(open.heading, "Ready to pair");
+    assert.deepEqual(open.actions, [
+      { kind: "pair", label: "Pair with MosaicShell", main: true },
+    ]);
+  });
+
+  it("shows the code in two halves, with a way to agree and a way out", () => {
+    const view = describeStatus(
+      status("unpaired", {
+        pairing: pairing({ step: "compare", code: "021901" }),
+      }),
+      7,
+    );
+    assert.equal(view.heading, "Do the codes match?");
+    assert.equal(view.code, "021 901");
+    assert.deepEqual(labels(view), ["Codes match", "Cancel"]);
+  });
+
+  it("keeps the code on show while MosaicShell has not agreed yet", () => {
+    const view = describeStatus(
+      status("unpaired", {
+        pairing: pairing({ step: "confirmed", code: "021901" }),
+      }),
+      7,
+    );
+    assert.equal(view.heading, "Waiting for MosaicShell");
+    assert.equal(view.code, "021 901");
+    assert.deepEqual(labels(view), ["Cancel"]);
+  });
+
+  it("never asks to agree to something that is not a code", () => {
+    for (const code of [undefined, 21901, "2190", "<b>219"])
+      assert.equal(
+        describeStatus(
+          status("unpaired", { pairing: pairing({ step: "compare", code }) }),
+          7,
+        ).code,
+        undefined,
+      );
+  });
+
+  it("offers to start again after it stopped, and to pair again when MosaicShell lost the pairing", () => {
+    const stopped = describeStatus(
+      status("unpaired", { pairing: pairing({ step: "stopped" }) }),
+      7,
+    );
+    assert.equal(stopped.heading, "Pairing stopped");
+    assert.deepEqual(labels(stopped), ["Try again"]);
+
+    const lost = describeStatus(status("lost", { pairing: pairing() }), 7);
+    assert.equal(lost.heading, "Pair again");
+    assert.deepEqual(labels(lost), ["Pair again"]);
+  });
+
+  it("shows since when it is paired, and nothing about pairing on native messaging", () => {
+    const at = Date.UTC(2026, 11, 29);
+    assert.equal(
+      describeStatus(status("connected", { pairedAt: at }), 7).pairedAt,
+      at,
+    );
+    const native = describeStatus(status("connected"), 7);
+    assert.equal(native.pairedAt, undefined);
+    assert.equal(native.actions, undefined);
+  });
+});
+
 describe("a status that is missing or wrong", () => {
   it("reads as starting, since a worker that has just woken has said nothing yet", () => {
     for (const bad of [

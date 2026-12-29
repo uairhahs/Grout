@@ -47,3 +47,6 @@ Sampled from the master artwork. The same seven values are in `assets/branding/p
 | Night  | `#0E0231` | The centre diamond; dark text and dark surfaces |
 
 Use Night for text and dark backgrounds, and the six tile colours for accents. Do not recolour the mark.
+
+One colour is not from the mark: `--attention` in `src/popup/popup.css`, for a status that needs the person to act.
+MosaicShell's Settings use the same one, because the two are read side by side while pairing. Amber is too muted for it.

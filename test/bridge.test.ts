@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createBridge, detectBrowser } from "../src/background/bridge.ts";
+import { createPairing } from "../src/pairing/pairing.ts";
+import { makeShell, settle } from "./helpers/fake-shell.ts";
 import { makeTimers } from "./helpers/fake-timers.ts";
 
 const HOST = "com.mosaicshell.grout";
@@ -9,6 +11,8 @@ const HOST = "com.mosaicshell.grout";
 function makeEnv({
   tabs = [],
   connectThrows = false,
+  shell = makeShell({ running: false }),
+  store = { load: async () => [], save: async () => {} },
   replies = {},
 }: any = {}): any {
   const timers = makeTimers();
@@ -19,6 +23,7 @@ function makeEnv({
     tabMessages: [],
     alarms: [],
     listeners: { message: [], removed: [], updated: [], alarm: [] },
+    shell,
     lastError: undefined,
     lastErrorReads: 0,
     badge: [],
@@ -90,6 +95,15 @@ function makeEnv({
     clearTimeout: timers.clearTimeout,
     setInterval: timers.setInterval,
     clearInterval: timers.clearInterval,
+    pairing: (events) =>
+      createPairing({
+        ...events,
+        store,
+        now: () => Date.UTC(2026, 11, 29) + timers.now,
+        openSocket: shell.open,
+        setTimeout: timers.setTimeout,
+        clearTimeout: timers.clearTimeout,
+      }),
   });
 
   env.port = () => env.ports.at(-1);
@@ -103,6 +117,15 @@ function makeEnv({
     let answer;
     env.listeners.message.forEach((listener) =>
       listener({ kind: "status" }, sender, (reply) => (answer = reply)),
+    );
+    return answer;
+  };
+  /** What the popup's buttons send. */
+  env.press = (kind) => {
+    let answer;
+    const url = "chrome-extension://grout-extension-id/popup.html";
+    env.listeners.message.forEach((l) =>
+      l({ kind }, { id: "grout-extension-id", url }, (r) => (answer = r)),
     );
     return answer;
   };
@@ -618,7 +641,7 @@ describe("connection status, for the toolbar popup", () => {
     const env = makeEnv();
     await env.bridge.start();
 
-    assert.equal(env.status().state, "waiting");
+    assert.equal(env.bridge.status().state, "waiting");
   });
 
   it("is connected once MosaicShell answers, and not before", async () => {
@@ -784,5 +807,316 @@ describe("connection status, for the toolbar popup", () => {
       "no address at all",
     );
     assert.equal(env.status({}), undefined);
+  });
+});
+
+describe("pairing with a MosaicShell that native messaging cannot reach", () => {
+  /** The browser's store, kept between two workers. */
+  const makeStore = () => {
+    let kept = [];
+    return {
+      load: async () => kept,
+      save: async (next) => {
+        kept = next;
+      },
+      get kept() {
+        return kept;
+      },
+    };
+  };
+
+  async function storeCopy(options: any = {}): Promise<any> {
+    const shell = options.shell ?? makeShell();
+    const store = options.store ?? makeStore();
+    const env = await started({
+      connectThrows: true,
+      ...options,
+      shell,
+      store,
+    });
+    await settle();
+    env.store = store;
+    return env;
+  }
+
+  /** Pairs from the popup, both people agreeing, and waits for the connection. */
+  async function pairUp(env): Promise<void> {
+    env.shell.pairingOpen = true;
+    env.press("pair");
+    await settle();
+    assert.equal(env.bridge.status().pairing.step, "compare");
+    env.press("pair-confirm");
+    env.shell.confirm();
+    await settle();
+    assert.equal(env.bridge.status().state, "connected");
+  }
+
+  it("opens no connection by itself while it was never paired", async () => {
+    const env = await storeCopy();
+    await env.timers.advance(120_000);
+    assert.deepEqual(env.shell.opened, []);
+  });
+
+  it("finds MosaicShell when the popup opens, and sees when it is ready to pair", async () => {
+    const env = await storeCopy();
+    assert.equal(env.status().state, "unavailable");
+    await settle();
+    assert.equal(env.bridge.status().state, "unpaired");
+    assert.equal(env.bridge.status().pairing.open, false);
+
+    env.shell.pairingOpen = true;
+    await env.timers.advance(2000);
+    env.status();
+    await settle();
+    assert.equal(env.bridge.status().pairing.open, true);
+    assert.equal(env.shell.pairingOpen, true, "looking uses up nothing");
+  });
+
+  it("does not look for MosaicShell at every question of an open popup", async () => {
+    const env = await storeCopy();
+    for (let i = 0; i < 5; i++) env.status();
+    await settle();
+    env.status();
+    assert.equal(env.shell.opened.length, 5, "one try on each port");
+  });
+
+  it("shows the same code as MosaicShell, and keeps the pairing only once both agreed", async () => {
+    const env = await storeCopy();
+    env.shell.pairingOpen = true;
+    env.press("pair");
+    await settle();
+    const { pairing } = env.bridge.status();
+    assert.equal(pairing.step, "compare");
+    assert.match(pairing.code, /^\d{6}$/);
+    assert.equal(pairing.code, env.shell.code);
+    assert.equal(env.badge.at(-1), "!", "the popup may be closed by now");
+
+    env.shell.confirm();
+    await settle();
+    assert.deepEqual(env.store.kept, [], "MosaicShell's word is not enough");
+    assert.equal(env.bridge.status().pairing.step, "compare");
+
+    env.press("pair-confirm");
+    await settle();
+    assert.equal(env.store.kept.length, 1);
+    assert.equal(env.store.kept[0].secret.extractable, false);
+    assert.equal(env.bridge.status().state, "connected");
+    assert.equal(env.badge.at(-1), "");
+  });
+
+  it("waits for MosaicShell when the person agrees here first", async () => {
+    const env = await storeCopy();
+    env.shell.pairingOpen = true;
+    env.press("pair");
+    await settle();
+    assert.equal(env.press("pair-confirm").pairing.step, "confirmed");
+    await settle();
+    assert.deepEqual(env.store.kept, []);
+
+    env.shell.confirm();
+    await settle();
+    assert.equal(env.bridge.status().state, "connected");
+  });
+
+  it("keeps the worker awake while the codes are compared, and gives up after five minutes", async () => {
+    const env = await storeCopy();
+    env.shell.pairingOpen = true;
+    env.press("pair");
+    await settle();
+    await env.timers.advance(60_000);
+    assert.equal(env.shell.waits, 3);
+    assert.equal(env.bridge.status().pairing.step, "compare");
+
+    await env.timers.advance(240_000);
+    await settle();
+    assert.equal(env.bridge.status().pairing.step, "stopped");
+    assert.deepEqual(env.store.kept, []);
+  });
+
+  it("keeps nothing when either side cancels, even after the other agreed", async () => {
+    const stops = [
+      (env) => env.press("pair-cancel"),
+      (env) => env.shell.cancel(),
+      (env) => {
+        env.press("pair-confirm");
+        env.shell.cancel();
+      },
+      (env) => {
+        env.shell.confirm();
+        env.shell.cancel();
+      },
+    ];
+    for (const stop of stops) {
+      const env = await storeCopy();
+      env.shell.pairingOpen = true;
+      env.press("pair");
+      await settle();
+      stop(env);
+      await settle();
+      env.press("pair-confirm");
+      await settle();
+      assert.equal(env.bridge.status().pairing.step, "stopped", String(stop));
+      assert.deepEqual(env.store.kept, [], String(stop));
+    }
+  });
+
+  it("does not accept an agreement that MosaicShell's key did not make", async () => {
+    const env = await storeCopy();
+    env.shell.pairingOpen = true;
+    env.shell.fault = "ok";
+    env.press("pair");
+    await settle();
+    env.press("pair-confirm");
+    env.shell.confirm();
+    await settle();
+    assert.equal(env.bridge.status().pairing.step, "stopped");
+    assert.deepEqual(env.store.kept, []);
+  });
+
+  it("starts nothing when MosaicShell is not ready to pair", async () => {
+    const env = await storeCopy();
+    env.press("pair");
+    await settle();
+    assert.equal(env.bridge.status().state, "unpaired");
+    assert.equal(env.bridge.status().pairing.step, undefined);
+  });
+
+  it("carries the same messages as native messaging: reports out, commands and resyncs in", async () => {
+    const env = await storeCopy();
+    env.fromTab(media(snapshot()));
+    await pairUp(env);
+    const { received } = env.shell;
+    assert.deepEqual(
+      received.map((m) => m.type),
+      ["hello", "session"],
+    );
+    assert.equal(received[1].title, "Humid");
+
+    env.shell.tell({ type: "resync" });
+    env.shell.tell({ type: "command", tabId: 7, action: "like" });
+    await settle();
+    assert.equal(received.filter((m) => m.type === "session").length, 2);
+    assert.deepEqual(env.tabMessages.at(-1), {
+      tabId: 7,
+      message: { kind: "command", action: "like" },
+    });
+    assert.equal(env.bridge.status().pairedAt, env.store.kept[0].pairedAt);
+  });
+
+  it("closes on a repeated or changed message, and does not act on it", async () => {
+    const env = await storeCopy();
+    env.fromTab(media(snapshot()));
+    await pairUp(env);
+    const frame = env.shell.tell({ type: "command", tabId: 7, action: "like" });
+    await settle();
+    const before = env.tabMessages.length;
+    env.shell.deliver(frame);
+    await settle();
+    assert.equal(env.tabMessages.length, before);
+    assert.equal(env.bridge.status().state, "waiting");
+  });
+
+  it("connects again by itself: after MosaicShell restarts, and after the browser does", async () => {
+    const env = await storeCopy();
+    await pairUp(env);
+    env.shell.running = false;
+    env.shell.connection.close();
+    await settle();
+    assert.equal(env.bridge.status().state, "waiting");
+    assert.notEqual(env.badge.at(-1), "!", "nothing for the person to do");
+
+    env.shell.running = true;
+    await env.timers.advance(2000);
+    await settle();
+    assert.equal(env.bridge.status().state, "connected");
+
+    const { shell, store } = env;
+    const next = await storeCopy({ shell, store });
+    assert.equal(next.bridge.status().state, "connected");
+  });
+
+  it("tries the local connection too when an old registration opens and closes without an answer", async () => {
+    const env = await storeCopy();
+    await pairUp(env);
+    const { shell, store } = env;
+    const next = await storeCopy({ shell, store, connectThrows: false });
+    assert.equal(next.bridge.status().state, "waiting");
+    next.lastError = { message: "Native host has exited." };
+    next.port().disconnect();
+    await settle();
+    assert.equal(next.bridge.status().state, "connected");
+  });
+
+  it("does not believe a MosaicShell that cannot prove itself, and tells it nothing", async () => {
+    const env = await storeCopy();
+    await pairUp(env);
+    const { shell, store } = env;
+    shell.received.length = 0;
+    for (const fault of ["proof", "silent"]) {
+      shell.fault = fault;
+      const next = await storeCopy({ shell, store });
+      await next.timers.advance(2000);
+      await settle();
+      assert.equal(next.bridge.status().state, "waiting", fault);
+    }
+    assert.deepEqual(shell.received, []);
+    assert.equal(store.kept.length, 1);
+  });
+
+  it("asks to pair again when MosaicShell lost the pairing, and replaces the old one once the new one works", async () => {
+    const env = await storeCopy();
+    await pairUp(env);
+    const [old] = env.store.kept;
+    env.shell.known.clear();
+    env.shell.connection.close();
+    await settle();
+    await env.timers.advance(2000);
+    await settle();
+    assert.equal(env.bridge.status().state, "lost");
+    assert.equal(env.badge.at(-1), "!");
+    assert.deepEqual(env.store.kept, [old], "it may have been another program");
+
+    await pairUp(env);
+    assert.equal(env.shell.replaces, Buffer.from(old.id).toString("base64url"));
+    assert.equal(env.store.kept.length, 1);
+    assert.notDeepEqual(env.store.kept[0].id, old.id);
+  });
+
+  it("forgets the pairing on both sides, whichever side does it", async () => {
+    const here = await storeCopy();
+    await pairUp(here);
+    here.press("forget");
+    await settle();
+    assert.equal(here.shell.received.at(-1).type, "forget");
+    assert.deepEqual(here.store.kept, []);
+    assert.equal(here.bridge.status().state, "unpaired");
+
+    const there = await storeCopy();
+    await pairUp(there);
+    there.shell.tell({ type: "forget" });
+    await settle();
+    assert.deepEqual(there.store.kept, []);
+    assert.equal(there.bridge.status().state, "unpaired");
+    assert.equal(there.shell.connection, undefined);
+  });
+
+  it("takes orders only from its own popup, not from a web page's script", async () => {
+    const env = await storeCopy();
+    await pairUp(env);
+    for (const kind of ["forget", "pair", "pair-confirm", "toString"])
+      env.listeners.message.forEach((l) =>
+        l(
+          { kind },
+          {
+            id: "grout-extension-id",
+            tab: { id: 7 },
+            url: "https://music.youtube.com/watch?v=x",
+          },
+          () => assert.fail("no answer either"),
+        ),
+      );
+    await settle();
+    assert.equal(env.store.kept.length, 1);
+    assert.equal(env.bridge.status().state, "connected");
   });
 });

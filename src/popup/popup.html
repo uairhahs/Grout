@@ -12,13 +12,21 @@
       <h1>Grout</h1>
     </header>
 
-    <main>
+    <main aria-live="polite">
       <p class="heading"><span class="dot" aria-hidden="true"></span><span id="heading">Starting</span></p>
       <p id="body" class="body">Grout is connecting to MosaicShell.</p>
 
       <div id="track" class="track" hidden>
         <p id="track-title" class="track-title"></p>
         <p class="track-line"><span id="track-artist"></span> <span id="track-state" class="state"></span></p>
+      </div>
+
+      <p id="code" class="code" hidden></p>
+      <div id="actions" class="actions" hidden></div>
+
+      <div id="paired" class="paired" hidden>
+        <span id="paired-on"></span>
+        <button id="forget" class="button" type="button">Forget</button>
       </div>
 
       <section id="sites-section" class="sites" data-open="false" aria-labelledby="sites-heading">

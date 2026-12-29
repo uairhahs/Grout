@@ -347,7 +347,12 @@ describe("what ships", () => {
 
   it("loads nothing from the network and evaluates nothing", () => {
     for (const file of shipped().filter((f) => /\.(ts|js)$/.test(f))) {
-      const text = fs.readFileSync(file, "utf8");
+      // The one connection, to MosaicShell on this computer, is held to its address in privacy.test.ts.
+      const text = fs
+        .readFileSync(file, "utf8")
+        .replaceAll("new WebSocket(url, protocol)", "")
+        .replace(/: WebSocket;|=> WebSocket;|WebSocket\.OPEN/g, "")
+        .replace(/^\s*\/\/.*$/gm, "");
       assert.doesNotMatch(
         text,
         /\bfetch\s*\(|XMLHttpRequest|WebSocket|importScripts|\beval\s*\(|new Function\s*\(/,
