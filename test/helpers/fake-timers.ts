@@ -40,6 +40,9 @@ export function makeTimers() {
       }
       now = end;
     },
+    get now() {
+      return now;
+    },
     get pending() {
       return timers.size;
     },

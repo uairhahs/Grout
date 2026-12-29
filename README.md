@@ -29,13 +29,28 @@ page (its own world)  ->  content script  ->  service worker  ->  native messagi
    -> MosaicShell.BrowserRelay.exe  ->  named pipe (this user only)  ->  MosaicShell
 ```
 
+MosaicShell's Microsoft Store copy cannot register a native messaging host. With that copy, the service worker connects
+to MosaicShell on `127.0.0.1` instead, once the two are paired. [docs/pairing.md](docs/pairing.md) describes the pairing
+and the encrypted connection.
+
 - `src/page/` runs in the page's own world. It reads the page's Media Session and media elements, and on YouTube
   Music the like and dislike buttons, and answers the content script over window messages. Only the four supported
   sites are ever read.
 - `src/content/` runs in the extension's isolated world. It polls the page about once a second and sends the
   service worker a message only when something changed. It passes like and dislike requests back to the page.
-- `src/background/` keeps the native messaging port open, reports each tab, and passes requests to the right tab.
+- `src/background/` keeps the connection to MosaicShell open, reports each tab, and passes requests to the right tab.
   The wire format is `BrowserProtocol` in MosaicShell (`host/MosaicShell.Core/Services/BrowserBridge/`).
+
+## Pairing
+
+Only MosaicShell's Microsoft Store copy needs this.
+
+1. In MosaicShell, open Settings, Browser media and choose **Pair Grout**.
+2. Open Grout's popup and choose **Pair with MosaicShell**.
+3. Both show a six-digit code. If they match, choose **Codes match** in both.
+
+**Forget**, in either one, removes the pairing in both. If one side loses it, Grout's popup says **Pair again** and the
+same three steps make a new one.
 
 ## Like and dislike
 
@@ -51,8 +66,9 @@ Click Grout's icon to see whether it is working. The dot says how the link to Mo
 
 - **Green, connected.** MosaicShell answered. If the tab you are on is playing, the popup shows what Grout is reporting
   for it.
-- **Blue, waiting.** MosaicShell is not running. Start it; Grout connects by itself and keeps trying.
-- **Amber, needs you.** Either MosaicShell has not registered Grout's connection yet (start MosaicShell once), or it
+- **Blue, waiting.** MosaicShell is not running, or the two are being paired. Start MosaicShell; Grout connects by itself
+  and keeps trying.
+- **Orange, needs you.** Either MosaicShell is not paired with Grout (see Pairing), or MosaicShell has not registered Grout's connection yet (start MosaicShell once), or it
   does not trust this copy because the extension ID is not the one it allows (install Grout from the Chrome Web Store,
   or update MosaicShell). The popup shows the extension ID for exactly this case, and the icon carries a `!` badge until it is
   fixed.
@@ -64,9 +80,11 @@ The popup adds no permission and shows only what Grout already sends to MosaicSh
 The full policy is [PRIVACY.md](PRIVACY.md). In short:
 
 - Nothing is sent for a tab that plays nothing.
-- Nothing leaves your computer: the only connection is the local native messaging port to MosaicShell.
-- Permissions are `nativeMessaging` and `alarms` (a keepalive so the worker reconnects). There are no host
-  permissions, so the extension cannot read pages or tab addresses itself; its scripts run only on the four sites.
+- Nothing leaves your computer: Grout talks only to MosaicShell, over native messaging or an encrypted connection to
+  `127.0.0.1`.
+- Permissions are `nativeMessaging`, `alarms` (a keepalive so the worker reconnects) and `storage` (which sites you
+  switched off). There are no host permissions, so the extension cannot read pages or tab addresses itself; its scripts
+  run only on the four sites.
 
 ## Install
 

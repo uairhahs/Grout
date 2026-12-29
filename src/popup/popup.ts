@@ -1,7 +1,7 @@
 // The toolbar popup: asks the service worker how the link to MosaicShell is doing and shows it. It keeps asking while
 // it is open, so a MosaicShell that starts a moment later turns the popup green without reopening it.
 import { SITES, isEnabled, loadDisabled, onDisabledChange, resetSites, setSiteEnabled, summary } from "../settings.ts";
-import { describeStatus } from "./view.ts";
+import { describeStatus, type Action } from "./view.ts";
 
 const REFRESH_MS = 1000;
 
@@ -11,10 +11,33 @@ function setText(id: string, text: string) {
   if (element) element.textContent = text;
 }
 
-async function refresh() {
+/** Redrawn only when they change, so a button does not vanish under the pointer or lose the keyboard's focus. */
+let shownActions = "";
+function showActions(actions: Action[]) {
+  const key = JSON.stringify(actions);
+  const row = document.getElementById("actions");
+  if (!row || key === shownActions) return;
+  shownActions = key;
+  row.hidden = actions.length === 0;
+  row.replaceChildren(
+    ...actions.map(({ kind, label, main, disabled }) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "button";
+      button.dataset.main = String(main);
+      button.disabled = disabled === true;
+      button.textContent = label;
+      button.addEventListener("click", () => void refresh(kind));
+      return button;
+    }),
+  );
+}
+
+/** Asks the worker for its status, or gives it an order, which it answers with its status. */
+async function refresh(kind: Action["kind"] | "forget" | "status" = "status") {
   let status: unknown;
   try {
-    status = await chrome.runtime.sendMessage({ kind: "status" });
+    status = await chrome.runtime.sendMessage({ kind });
   } catch {
     status = undefined; // the worker is not up yet
   }
@@ -26,6 +49,21 @@ async function refresh() {
   setText("body", view.body);
   setText("extension-id", view.extensionId ?? chrome.runtime.id);
 
+  const code = document.getElementById("code");
+  if (code) code.hidden = view.code === undefined;
+  setText("code", view.code ?? "");
+  showActions(view.actions ?? []);
+  // While pairing there is one thing to do, so the site switches step aside.
+  const sites = document.getElementById("sites-section");
+  if (sites) sites.hidden = view.actions !== undefined;
+
+  const paired = document.getElementById("paired");
+  if (paired) paired.hidden = view.pairedAt === undefined;
+  if (view.pairedAt !== undefined) {
+    const date = new Date(view.pairedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    setText("paired-on", `Paired ${date}`);
+  }
+
   const track = document.getElementById("track");
   if (track) track.hidden = view.track === undefined;
   if (view.track) {
@@ -36,7 +74,8 @@ async function refresh() {
 }
 
 void refresh();
-setInterval(refresh, REFRESH_MS);
+setInterval(() => void refresh(), REFRESH_MS);
+document.getElementById("forget")?.addEventListener("click", () => void refresh("forget"));
 
 /** One switch per supported site. Built with text and properties only, so nothing here is markup. */
 function renderSites(disabled: string[]) {

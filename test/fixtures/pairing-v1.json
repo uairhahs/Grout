@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "ports": [
+    27316,
+    31954,
+    38461,
+    47616,
+    23719
+  ],
+  "pairings": [
+    {
+      "groutPrivate": "WpYpFEV_VnJAA5tXRzRlEzgSpt_RWSPjLk-8_9KA1H4",
+      "mosaicshellPrivate": "JaP9p7tukIDSrlJOQ5luo8lcofsuMYn7BWNbdX9AAdw",
+      "groutPublic": "BOB7abdEPeVa-F2vzW0EFBzZ6nFXu6E8KhpbDUkVpu0YmSbRpAVcFGn0x9Y6YR-warFuGt56z55v09IX9axzFDE",
+      "mosaicshellPublic": "BLklxF_dmX2db2W2bu8tlEjlBmE6BN6LahcEpjDF22zRP26r5-vl2dw-6zzbOdeeD8bbuWAVDFBzI2si4M375pE",
+      "nonce": "53QZGjE1ba37IlJ72LwV-GlxmTs5xPHyCtHP0pCxvBE",
+      "replaces": "",
+      "commit": "e2m7P7rm1UgYqSuc4YP-hg_CoNwuJRMYKrsjX4ZGvKo",
+      "code": "511507",
+      "id": "-9Z9jcgEIzeZQfVY-yNdqA",
+      "secret": "_712qnmx7_VdUuys-ZzFLUXrIQrLkki4vxNxZb6C7f8",
+      "groutOk": "1F4n-t9MkJrbRwPC2FtJ8Qz2_yO8FxHKWjkXbhG7ye8",
+      "mosaicshellOk": "WiiOTxe_d_4rQ79_F9buaO-l8j0VylTs9PD3_03S1l0"
+    },
+    {
+      "groutPrivate": "iyU-OCunONR_GU4IWY5u8x1toullCKfuzN7PmOkdUCQ",
+      "mosaicshellPrivate": "yuL5egVWYi_FTZ69jl91ddOzzTa0c3w_AMGaeTdVIn0",
+      "groutPublic": "BDhXRi8D_ZbbyEKndc8XoEEi6nJ6g4nAydVwIlaIiKG5dq99Mv3R-R9vxJ5DKkL7F8l6wKI9EdtWCbgZ0FccYIk",
+      "mosaicshellPublic": "BC4XKwio1Ki3pOKBIEFxvm5dkPpyDcWS8Bo2lRR4Q8XOX7gwSoVlX8yc9S6cNyVF_giwbRQggtDdNSF0iLuTSJ4",
+      "nonce": "GmF6S8RjEz3ahRbwnmUTZiFF6UkhUl8zxqGgKxyUyI4",
+      "replaces": "RW_AwPrtcB9ZhyLyHu6X4Q",
+      "commit": "k_dmAB4XHq6KgpynpDWCCGe_sHNUTzVUkSMhPoAxuWI",
+      "code": "021901",
+      "id": "qINhSzpJezgx6U1NFBGrvQ",
+      "secret": "Z-iD3zWzd2WVnmXjrViSXq4CFCsr6LYMKX7C4weaJQ4",
+      "groutOk": "OuBPA-aAV6FDhj7TxmbK0rjcSqBiGdCyFu7vYw4ASpU",
+      "mosaicshellOk": "-Q5Mq7c84I-80aJa1G17rHLeLqlVoLpyDtj_Gd5i7v8"
+    }
+  ],
+  "offCurvePublic": "BLklxF_dmX2db2W2bu8tlEjlBmE6BN6LahcEpjDF22zRP26r5-vl2dw-6zzbOdeeD8bbuWAVDFBzI2si4M375pA",
+  "session": {
+    "groutNonce": "Lm1GjyOZBh2drjiwuqLOYfhxLoaChDnJWR7W9bydgas",
+    "mosaicshellNonce": "NOv8fCbg-1BdN7IxwZ6AlV1_I5VPFo5JvtwYD8hm3Bs",
+    "mosaicshellProof": "kTndufFgd6luv7qYxwXnRZ_z5vIENzwKoELPN7FN-Hk",
+    "groutProof": "GDIPeDmEyyJo8yeflZkJCkZ4sFl1J8xliA3wcqiax8U",
+    "keyToMosaicshell": "XqNAEe1aGNga0UYesqiCSrkOCRwxxO6MeH0bqzevIvs",
+    "keyToGrout": "TmLISotouSLcVfx04kxA8lrUZtAAOPCowGsS4aBMKo8",
+    "toMosaicshell": [
+      {
+        "text": "{\"type\":\"hello\",\"protocol\":1,\"extensionVersion\":\"0.0.0\",\"browser\":\"chrome\"}",
+        "frame": "SLnUigVKRzvOJumg1QLQ79CALYH-Nqvxuu7gzXusvfC3brNUWIJvp59b41PwHQm8tEQNcFb2SFvDmG02j9Jt604IeFC-Y-eLjk9DaJs3BPqKHsLVZZVqtc7n6Q"
+      },
+      {
+        "text": "{\"type\":\"ping\"}",
+        "frame": "rjURLBCdZQq1BUQstYfuN6i70UPfjkIBaKZe8o30OA"
+      },
+      {
+        "text": "{\"title\":\"Größe ♪\"}",
+        "frame": "IiLxMTuq2sN0Fgq8_b-81UA_BbFHzV0CVIgVom8nnQODpDfJWD4T"
+      }
+    ],
+    "toGrout": [
+      {
+        "text": "{\"type\":\"resync\"}",
+        "frame": "hrgtIjn0E4aTKl8SjXm-Lu6VGO6YAZ67f9zs6E3pE0UI"
+      },
+      {
+        "text": "{\"type\":\"forget\"}",
+        "frame": "pYSLvcNwLYGE2vzNPFFb2i47lp0ALB49ZYTlm8V8p-vn"
+      }
+    ]
+  }
+}
