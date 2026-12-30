@@ -6,7 +6,7 @@ Tagline: _Your desktop, composed._
 
 ## The mark
 
-Four flat tiles around a diamond, on a transparent background. The name Grout is the material that
+Four flat tiles around a dark diamond, on a transparent background. The name Grout is the material that
 fills the gaps between tiles, which is what this extension does for the media session.
 
 Files in `assets/branding/`, all copied byte for byte from MosaicShell:
