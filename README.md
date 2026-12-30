@@ -7,10 +7,11 @@
 </p>
 
 A browser extension that tells [MosaicShell](https://github.com/uairhahs/MosaicShell) what your browser is
-playing: title, artist, cover, and the heart and thumbs-down on YouTube Music. Grout fills the gaps that Windows'
+playing: title, artist, cover, and the heart and thumbs-down on YouTube Music. Grout fills the gaps that the system's
 own media session leaves.
 
-It runs only on YouTube Music, YouTube, Spotify and SoundCloud, and it talks only to MosaicShell on your computer.
+It works with MosaicShell on Windows and Linux, in Edge and Chrome 116 or later, and on Linux also in Chromium, Brave and
+Vivaldi. It runs only on YouTube Music, YouTube, Spotify and SoundCloud, and it talks only to MosaicShell on your computer.
 
 ## Why an extension
 
@@ -26,7 +27,7 @@ because it reads the page's Media Session in the page's own world, where the pag
 
 ```text
 page (its own world)  ->  content script  ->  service worker  ->  native messaging
-   -> MosaicShell.BrowserRelay.exe  ->  named pipe (this user only)  ->  MosaicShell
+   -> MosaicShell.BrowserRelay  ->  named pipe (this user only)  ->  MosaicShell
 ```
 
 MosaicShell's Microsoft Store copy cannot register a native messaging host. With that copy, the service worker connects
@@ -68,10 +69,11 @@ Click Grout's icon to see whether it is working. The dot says how the link to Mo
   for it.
 - **Blue, waiting.** MosaicShell is not running, or the two are being paired. Start MosaicShell; Grout connects by itself
   and keeps trying.
-- **Orange, needs you.** Either MosaicShell is not paired with Grout (see Pairing), or MosaicShell has not registered Grout's connection yet (start MosaicShell once), or it
-  does not trust this copy because the extension ID is not the one it allows (install Grout from the Chrome Web Store,
-  or update MosaicShell). The popup shows the extension ID for exactly this case, and the icon carries a `!` badge until it is
-  fixed.
+- **Orange, needs you.** The icon also carries a `!` badge until it is fixed. One of these:
+  - MosaicShell is not paired with Grout: see [Pairing](#pairing).
+  - MosaicShell has not registered Grout's connection yet: start MosaicShell once.
+  - MosaicShell does not trust this copy, because its extension ID is not one it allows: install Grout from the Chrome Web
+    Store, or update MosaicShell. The popup shows the extension ID for this case.
 
 The popup adds no permission and shows only what Grout already sends to MosaicShell on your own computer.
 
@@ -88,12 +90,13 @@ The full policy is [PRIVACY.md](PRIVACY.md). In short:
 
 ## Install
 
-1. Start MosaicShell once. It registers the native messaging host for the current user (Edge and Chrome) and needs
-   no administrator rights.
+1. Start MosaicShell once. It registers the native messaging host with your browsers, for the current user, and needs no
+   administrator rights. The Microsoft Store copy cannot, and is paired in step 4 instead.
 2. Install Grout from its [Chrome Web Store listing](https://chromewebstore.google.com/detail/grout/pcjkacalabdgejinbmfdejicfhlonnpf).
    Chrome installs it directly. Edge installs it from the same page once you allow extensions from other stores, and
    it keeps the same ID.
 3. Reload any tab that was already playing; a content script only runs in pages loaded after it.
+4. With MosaicShell from the Microsoft Store, pair the two once: see [Pairing](#pairing).
 
 To install a build from source instead, run `npm install` and `npm run build`, open `edge://extensions` (or
 `chrome://extensions`), turn on Developer mode, choose Load unpacked, and pick the `dist` folder.
@@ -128,19 +131,8 @@ feature/<name> -> dev -> main
 ```
 
 Start a feature from the latest `dev`, open its pull request against `dev`, and open a second pull request from `dev`
-to `main` when a release is ready. The `CI` workflow tests both branches and all pull requests targeting them. Protect
-both `dev` and `main` in GitHub and require the `CI / test` job before merging; require pull requests for `main` and
-disable direct pushes to it. Create and publish the initial `dev` branch from the first commit before opening feature
-pull requests:
-
-```text
-git switch -c dev
-git push -u origin dev
-git switch main
-git push -u origin main
-git switch dev
-git switch -c feature/<name>
-```
+to `main` when a release is ready. The `CI` workflow tests both branches and all pull requests targeting them. Both
+branches are protected: changes arrive by pull request, with the `test` job passing.
 
 ## Release
 
@@ -190,7 +182,8 @@ packages the extension and keeps the zip as a workflow artifact only.
 
 ## Branding
 
-Grout uses MosaicShell's mark, palette and tagline unchanged. See [docs/branding.md](docs/branding.md).
+Grout uses MosaicShell's mark and tagline unchanged; the popup has its own colours. See
+[docs/branding.md](docs/branding.md).
 
 ## License
 
