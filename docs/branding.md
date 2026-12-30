@@ -1,7 +1,6 @@
 # Branding
 
-Grout is a MosaicShell companion, so it uses MosaicShell's brand unchanged: the mark, the palette and the
-tagline. MosaicShell's repository is the source of truth (`.github/res/`); `assets/branding/` here is a copy.
+Grout is a MosaicShell companion, so it uses MosaicShell's mark and tagline unchanged. The popup has its own colours, below. MosaicShell's repository is the source of truth (`.github/res/`); `assets/branding/` here is a copy.
 
 Tagline: _Your desktop, composed._
 
