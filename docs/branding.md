@@ -7,7 +7,7 @@ Tagline: _Your desktop, composed._
 
 ## The mark
 
-Six interlocking tiles around a dark diamond, on a transparent background. The name Grout is the material that
+Four flat tiles around a diamond, on a transparent background. The name Grout is the material that
 fills the gaps between tiles, which is what this extension does for the media session.
 
 Files in `assets/branding/`, all copied byte for byte from MosaicShell:
@@ -29,24 +29,22 @@ pixels of transparent padding on every side, and the brand's own 128 fills nearl
 canvas, made by `uv run scripts/make-icon-128.py`. It is the same mark, not recoloured, and a test measures the
 padding. Use this file for the store listing's icon too.
 
-On a very dark background the centre diamond (Night) sits next to the gaps between tiles, which show the background,
-so it loses some contrast there. That comes from the mark itself and is not changed here.
-
 ## Palette
 
-Sampled from the master artwork. The same seven values are in `assets/branding/palette.json`.
+The popup's colours. They come from MosaicShell's first mark, not from the one above, whose own colours are only in the
+artwork. The same seven values are in `assets/branding/palette.json`.
 
-| Name   | Hex       | Where it is in the mark                         |
-| ------ | --------- | ----------------------------------------------- |
-| Sky    | `#67B8E7` | Upper left tile                                 |
-| Indigo | `#5B62E6` | Top tile                                        |
-| Violet | `#9D14E6` | Upper right tile                                |
-| Green  | `#5BE077` | Lower left tile                                 |
-| Olive  | `#BBB555` | Bottom tile                                     |
-| Amber  | `#B48331` | Lower right tile                                |
-| Night  | `#0E0231` | The centre diamond; dark text and dark surfaces |
+| Name   | Hex       |
+| ------ | --------- |
+| Sky    | `#67B8E7` |
+| Indigo | `#5B62E6` |
+| Violet | `#9D14E6` |
+| Green  | `#5BE077` |
+| Olive  | `#BBB555` |
+| Amber  | `#B48331` |
+| Night  | `#0E0231` |
 
-Use Night for text and dark backgrounds, and the six tile colours for accents. Do not recolour the mark.
+Use Night for text and dark backgrounds, and the other six for accents. Do not recolour the mark.
 
-One colour is not from the mark: `--attention` in `src/popup/popup.css`, for a status that needs the person to act.
+One colour is not in the palette: `--attention` in `src/popup/popup.css`, for a status that needs the person to act.
 MosaicShell's Settings use the same one, because the two are read side by side while pairing. Amber is too muted for it.
